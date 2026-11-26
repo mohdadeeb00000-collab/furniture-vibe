@@ -1,0 +1,489 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check document (non-sensitive)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Global hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerifiedEmail() && request.auth.token.email == 'mohdadeeb00000@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (isVerifiedEmail() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isBoundedStringList(data, field, maxItems) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxItems &&
+        (data[field].size() == 0 || (data[field][0] is string && data[field][0].size() <= 300))
+      );
+    }
+
+    // Entity validation blueprints
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'name', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isBoundedString(data.email, 5, 160) &&
+        isBoundedString(data.name, 1, 120) &&
+        data.role == 'super_admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['name', 'mobile', 'city', 'totalEnquiries', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'mobile', 'email', 'city', 'address', 'notes', 'totalEnquiries', 'createdAt', 'updatedAt']) &&
+        isBoundedString(data.name, 2, 120) &&
+        isBoundedString(data.mobile, 10, 15) &&
+        data.mobile.matches('^[0-9+\\-\\s]{10,15}$') &&
+        isOptionalBoundedString(data, 'email', 160) &&
+        isBoundedString(data.city, 2, 100) &&
+        isOptionalBoundedString(data, 'address', 400) &&
+        isOptionalBoundedString(data, 'notes', 2000) &&
+        data.totalEnquiries is int &&
+        data.totalEnquiries >= 0 &&
+        data.totalEnquiries <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll(['enquiryCode', 'name', 'mobile', 'city', 'category', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'enquiryCode', 'name', 'mobile', 'email', 'city', 'address',
+          'category', 'measurements', 'materialPreference', 'budget',
+          'referenceImageUrl', 'requirements', 'status', 'sourcePage',
+          'internalNotes', 'customerId', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.enquiryCode, 4, 40) &&
+        data.enquiryCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isBoundedString(data.name, 2, 120) &&
+        isBoundedString(data.mobile, 10, 10) &&
+        data.mobile.matches('^[6-9][0-9]{9}$') &&
+        isOptionalBoundedString(data, 'email', 160) &&
+        isBoundedString(data.city, 2, 100) &&
+        isOptionalBoundedString(data, 'address', 400) &&
+        isBoundedString(data.category, 2, 100) &&
+        isOptionalBoundedString(data, 'measurements', 200) &&
+        isOptionalBoundedString(data, 'materialPreference', 120) &&
+        isOptionalBoundedString(data, 'budget', 100) &&
+        isOptionalBoundedString(data, 'referenceImageUrl', 500) &&
+        isOptionalBoundedString(data, 'requirements', 2000) &&
+        data.status in ['New', 'Pending', 'Contacted', 'Quotation Sent', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'] &&
+        isOptionalBoundedString(data, 'sourcePage', 120) &&
+        isOptionalBoundedString(data, 'internalNotes', 2000) &&
+        isOptionalBoundedString(data, 'customerId', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+          'slug', 'titleEn', 'titleHi', 'shortDescEn', 'shortDescHi',
+          'descriptionEn', 'descriptionHi', 'imageUrl', 'sortOrder',
+          'featured', 'published', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'titleEn', 'titleHi', 'shortDescEn', 'shortDescHi',
+          'descriptionEn', 'descriptionHi', 'imageUrl',
+          'featuresEn', 'featuresHi', 'designOptionsEn', 'designOptionsHi',
+          'materialsEn', 'materialsHi', 'startingRateTextEn', 'startingRateTextHi',
+          'seoTitle', 'seoDescription', 'sortOrder', 'featured', 'published',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.slug, 2, 100) &&
+        data.slug.matches('^[a-z0-9\\-]+$') &&
+        isBoundedString(data.titleEn, 2, 120) &&
+        isBoundedString(data.titleHi, 2, 160) &&
+        isBoundedString(data.shortDescEn, 10, 300) &&
+        isBoundedString(data.shortDescHi, 10, 400) &&
+        isBoundedString(data.descriptionEn, 20, 4000) &&
+        isBoundedString(data.descriptionHi, 20, 5000) &&
+        isBoundedString(data.imageUrl, 1, 500) &&
+        isBoundedStringList(data, 'featuresEn', 20) &&
+        isBoundedStringList(data, 'featuresHi', 20) &&
+        isBoundedStringList(data, 'designOptionsEn', 20) &&
+        isBoundedStringList(data, 'designOptionsHi', 20) &&
+        isBoundedStringList(data, 'materialsEn', 20) &&
+        isBoundedStringList(data, 'materialsHi', 20) &&
+        isOptionalBoundedString(data, 'startingRateTextEn', 160) &&
+        isOptionalBoundedString(data, 'startingRateTextHi', 200) &&
+        isOptionalBoundedString(data, 'seoTitle', 120) &&
+        isOptionalBoundedString(data, 'seoDescription', 220) &&
+        data.sortOrder is int &&
+        data.sortOrder >= 0 &&
+        data.sortOrder <= 1000 &&
+        data.featured is bool &&
+        data.published is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll(['titleEn', 'titleHi', 'category', 'imageUrl', 'altTextEn', 'published', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['titleEn', 'titleHi', 'category', 'imageUrl', 'altTextEn', 'altTextHi', 'captionEn', 'captionHi', 'published', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isBoundedString(data.titleEn, 2, 140) &&
+        isBoundedString(data.titleHi, 2, 180) &&
+        isBoundedString(data.category, 2, 80) &&
+        isBoundedString(data.imageUrl, 1, 500) &&
+        isBoundedString(data.altTextEn, 2, 240) &&
+        isOptionalBoundedString(data, 'altTextHi', 280) &&
+        isOptionalBoundedString(data, 'captionEn', 500) &&
+        isOptionalBoundedString(data, 'captionHi', 600) &&
+        data.published is bool &&
+        data.sortOrder is int &&
+        data.sortOrder >= 0 &&
+        data.sortOrder <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'slug', 'titleEn', 'titleHi', 'category', 'location',
+          'summaryEn', 'summaryHi', 'descriptionEn', 'descriptionHi',
+          'coverImageUrl', 'isGenuineCompleted', 'featured', 'published',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'titleEn', 'titleHi', 'category', 'location',
+          'summaryEn', 'summaryHi', 'descriptionEn', 'descriptionHi',
+          'materialsUsed', 'dimensions', 'durationText',
+          'coverImageUrl', 'beforeImageUrl', 'afterImageUrl',
+          'isGenuineCompleted', 'featured', 'published',
+          'seoTitle', 'seoDescription', 'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.slug, 2, 120) &&
+        data.slug.matches('^[a-z0-9\\-]+$') &&
+        isBoundedString(data.titleEn, 2, 160) &&
+        isBoundedString(data.titleHi, 2, 200) &&
+        isBoundedString(data.category, 2, 80) &&
+        isBoundedString(data.location, 2, 120) &&
+        isBoundedString(data.summaryEn, 10, 400) &&
+        isBoundedString(data.summaryHi, 10, 500) &&
+        isBoundedString(data.descriptionEn, 10, 4000) &&
+        isBoundedString(data.descriptionHi, 10, 5000) &&
+        isOptionalBoundedString(data, 'materialsUsed', 300) &&
+        isOptionalBoundedString(data, 'dimensions', 160) &&
+        isOptionalBoundedString(data, 'durationText', 100) &&
+        isBoundedString(data.coverImageUrl, 1, 500) &&
+        isOptionalBoundedString(data, 'beforeImageUrl', 500) &&
+        isOptionalBoundedString(data, 'afterImageUrl', 500) &&
+        data.isGenuineCompleted is bool &&
+        data.featured is bool &&
+        data.published is bool &&
+        isOptionalBoundedString(data, 'seoTitle', 120) &&
+        isOptionalBoundedString(data, 'seoDescription', 220) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPricingRate(data) {
+      return data.keys().hasAll(['categoryKey', 'nameEn', 'nameHi', 'unitEn', 'unitHi', 'rateInr', 'additionalChargeInr', 'active', 'sortOrder', 'updatedAt']) &&
+        data.keys().hasOnly(['categoryKey', 'nameEn', 'nameHi', 'unitEn', 'unitHi', 'rateInr', 'additionalChargeLabelEn', 'additionalChargeLabelHi', 'additionalChargeInr', 'notesEn', 'notesHi', 'active', 'sortOrder', 'updatedAt']) &&
+        isBoundedString(data.categoryKey, 2, 80) &&
+        data.categoryKey.matches('^[a-z0-9_\\-]+$') &&
+        isBoundedString(data.nameEn, 2, 120) &&
+        isBoundedString(data.nameHi, 2, 160) &&
+        isBoundedString(data.unitEn, 2, 60) &&
+        isBoundedString(data.unitHi, 2, 80) &&
+        (data.rateInr is int || data.rateInr is float) &&
+        data.rateInr >= 0 &&
+        data.rateInr <= 10000000 &&
+        isOptionalBoundedString(data, 'additionalChargeLabelEn', 120) &&
+        isOptionalBoundedString(data, 'additionalChargeLabelHi', 160) &&
+        (data.additionalChargeInr is int || data.additionalChargeInr is float) &&
+        data.additionalChargeInr >= 0 &&
+        data.additionalChargeInr <= 10000000 &&
+        isOptionalBoundedString(data, 'notesEn', 400) &&
+        isOptionalBoundedString(data, 'notesHi', 500) &&
+        data.active is bool &&
+        data.sortOrder is int &&
+        data.sortOrder >= 0 &&
+        data.sortOrder <= 1000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuotation(data) {
+      return data.keys().hasAll([
+          'quotationNumber', 'customerName', 'customerMobile',
+          'furnitureDescription', 'measurements', 'material',
+          'quantity', 'unitLabel', 'rateInr', 'additionalChargesInr',
+          'totalAmountInr', 'validityDays', 'termsText', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'quotationNumber', 'enquiryId', 'customerId',
+          'customerName', 'customerMobile', 'customerEmail',
+          'customerCity', 'customerAddress', 'furnitureDescription',
+          'measurements', 'material', 'quantity', 'unitLabel',
+          'rateInr', 'additionalChargesLabel', 'additionalChargesInr',
+          'totalAmountInr', 'validityDays', 'termsText', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isBoundedString(data.quotationNumber, 4, 40) &&
+        data.quotationNumber.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isOptionalBoundedString(data, 'enquiryId', 128) &&
+        isOptionalBoundedString(data, 'customerId', 128) &&
+        isBoundedString(data.customerName, 2, 120) &&
+        isBoundedString(data.customerMobile, 10, 15) &&
+        isOptionalBoundedString(data, 'customerEmail', 160) &&
+        isOptionalBoundedString(data, 'customerCity', 100) &&
+        isOptionalBoundedString(data, 'customerAddress', 400) &&
+        isBoundedString(data.furnitureDescription, 4, 1000) &&
+        isBoundedString(data.measurements, 1, 200) &&
+        isBoundedString(data.material, 2, 200) &&
+        (data.quantity is int || data.quantity is float) &&
+        data.quantity > 0 &&
+        data.quantity <= 100000 &&
+        isBoundedString(data.unitLabel, 1, 60) &&
+        (data.rateInr is int || data.rateInr is float) &&
+        data.rateInr >= 0 &&
+        data.rateInr <= 10000000 &&
+        isOptionalBoundedString(data, 'additionalChargesLabel', 160) &&
+        (data.additionalChargesInr is int || data.additionalChargesInr is float) &&
+        data.additionalChargesInr >= 0 &&
+        data.additionalChargesInr <= 10000000 &&
+        (data.totalAmountInr is int || data.totalAmountInr is float) &&
+        data.totalAmountInr >= 0 &&
+        data.totalAmountInr <= 100000000 &&
+        data.validityDays is int &&
+        data.validityDays >= 1 &&
+        data.validityDays <= 365 &&
+        isBoundedString(data.termsText, 5, 3000) &&
+        data.status in ['Draft', 'Sent', 'Accepted', 'Expired', 'Cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['customerName', 'city', 'projectType', 'rating', 'commentEn', 'isGenuine', 'approved', 'createdAt']) &&
+        data.keys().hasOnly(['customerName', 'city', 'projectType', 'rating', 'commentEn', 'commentHi', 'isGenuine', 'approved', 'createdAt']) &&
+        isBoundedString(data.customerName, 2, 120) &&
+        isBoundedString(data.city, 2, 100) &&
+        isBoundedString(data.projectType, 2, 100) &&
+        data.rating is int &&
+        data.rating >= 1 &&
+        data.rating <= 5 &&
+        isBoundedString(data.commentEn, 10, 1200) &&
+        isOptionalBoundedString(data, 'commentHi', 1500) &&
+        data.isGenuine is bool &&
+        data.approved is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSiteSetting(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+        data.keys().hasOnly([
+          'businessName', 'tagline', 'phone', 'whatsappNumber', 'email',
+          'address', 'serviceAreas', 'businessHours', 'googleMapsUrl',
+          'googleBusinessProfileUrl', 'instagramUrl', 'facebookUrl', 'youtubeUrl',
+          'gscMetaVerification', 'gscHtmlFilename', 'gscDnsTxtToken',
+          'canonicalBaseUrl', 'detailsVerified', 'localSeoHeadlineEn',
+          'localSeoHeadlineHi', 'lastBackupAt', 'updatedAt'
+        ]) &&
+        isOptionalBoundedString(data, 'businessName', 120) &&
+        isOptionalBoundedString(data, 'tagline', 120) &&
+        isOptionalBoundedString(data, 'phone', 30) &&
+        isOptionalBoundedString(data, 'whatsappNumber', 30) &&
+        isOptionalBoundedString(data, 'email', 160) &&
+        isOptionalBoundedString(data, 'address', 400) &&
+        isOptionalBoundedString(data, 'serviceAreas', 400) &&
+        isOptionalBoundedString(data, 'businessHours', 200) &&
+        isOptionalBoundedString(data, 'googleMapsUrl', 500) &&
+        isOptionalBoundedString(data, 'googleBusinessProfileUrl', 500) &&
+        isOptionalBoundedString(data, 'instagramUrl', 300) &&
+        isOptionalBoundedString(data, 'facebookUrl', 300) &&
+        isOptionalBoundedString(data, 'youtubeUrl', 300) &&
+        isOptionalBoundedString(data, 'gscMetaVerification', 200) &&
+        isOptionalBoundedString(data, 'gscHtmlFilename', 120) &&
+        isOptionalBoundedString(data, 'gscDnsTxtToken', 200) &&
+        isOptionalBoundedString(data, 'canonicalBaseUrl', 300) &&
+        isOptionalBoundedString(data, 'localSeoHeadlineEn', 240) &&
+        isOptionalBoundedString(data, 'localSeoHeadlineHi', 300) &&
+        (!('detailsVerified' in data) || data.detailsVerified is bool) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['eventType', 'path', 'deviceCategory', 'language', 'sessionId', 'createdAt']) &&
+        data.keys().hasOnly(['eventType', 'path', 'referrerHost', 'deviceCategory', 'language', 'sessionId', 'createdAt']) &&
+        data.eventType in ['page_view', 'enquiry_submit', 'whatsapp_click', 'call_click', 'calculator_use'] &&
+        isBoundedString(data.path, 1, 240) &&
+        isOptionalBoundedString(data, 'referrerHost', 160) &&
+        data.deviceCategory in ['mobile', 'tablet', 'desktop'] &&
+        data.language in ['en', 'hi'] &&
+        isBoundedString(data.sessionId, 8, 64) &&
+        data.sessionId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp;
+    }
+
+    // 1. Admins (Single Admin Bootstrap)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if isPrimaryAdmin();
+      allow create: if isValidId(adminId) && isPrimaryAdmin() && isValidAdmin(incoming()) &&
+        incoming().uid == adminId && incoming().createdAt == request.time;
+      allow update: if isValidId(adminId) && isPrimaryAdmin() && isValidAdmin(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().uid == existing().uid;
+      allow delete: if isValidId(adminId) && isPrimaryAdmin() && adminId != request.auth.uid;
+    }
+
+    // 2. Customers (Protected PII - Admin only)
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isAdmin();
+      allow list: if isPrimaryAdmin();
+      allow create: if isValidId(customerId) && isAdmin() && isValidCustomer(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(customerId) && isAdmin() && isValidCustomer(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobile', 'email', 'city', 'address', 'notes', 'totalEnquiries', 'updatedAt']);
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    // 3. Enquiries (Public write-only with strict schema + Admin full management)
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isAdmin();
+      allow list: if isPrimaryAdmin();
+      allow create: if isValidId(enquiryId) && isValidEnquiry(incoming()) &&
+        incoming().status == 'New' &&
+        !('internalNotes' in incoming()) &&
+        !('customerId' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(enquiryId) && isAdmin() && isValidEnquiry(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'internalNotes', 'customerId', 'measurements', 'materialPreference', 'budget', 'requirements', 'updatedAt']);
+      allow delete: if isValidId(enquiryId) && isAdmin();
+    }
+
+    // 4. Services (Public read when published, Admin full management)
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isPrimaryAdmin();
+      allow create: if isValidId(serviceId) && isAdmin() && isValidService(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId) && isAdmin() && isValidService(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // 5. Gallery (Public read when published, Admin full management)
+    match /gallery/{itemId} {
+      allow get: if isValidId(itemId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isPrimaryAdmin();
+      allow create: if isValidId(itemId) && isAdmin() && isValidGalleryItem(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && isAdmin() && isValidGalleryItem(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // 6. Projects (Public read when published, Admin full management)
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isPrimaryAdmin();
+      allow create: if isValidId(projectId) && isAdmin() && isValidProject(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) && isAdmin() && isValidProject(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    // 7. Pricing (Public read when active, Admin full management)
+    match /pricing/{pricingId} {
+      allow get: if isValidId(pricingId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isPrimaryAdmin();
+      allow create: if isValidId(pricingId) && isAdmin() && isValidPricingRate(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(pricingId) && isAdmin() && isValidPricingRate(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(pricingId) && isAdmin();
+    }
+
+    // 8. Quotations (Protected PII & commercial quotes - Admin only)
+    match /quotations/{quotationId} {
+      allow get: if isValidId(quotationId) && isAdmin();
+      allow list: if isPrimaryAdmin();
+      allow create: if isValidId(quotationId) && isAdmin() && isValidQuotation(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(quotationId) && isAdmin() && isValidQuotation(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(quotationId) && isAdmin();
+    }
+
+    // 9. Reviews (Public read ONLY when approved AND genuine)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && ((existing().approved == true && existing().isGenuine == true) || isAdmin());
+      allow list: if (existing().approved == true && existing().isGenuine == true) || isPrimaryAdmin();
+      allow create: if isValidId(reviewId) && isAdmin() && isValidReview(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(reviewId) && isAdmin() && isValidReview(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // 10. Settings (Public business config on 'public', Admin only for all others)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'public' || isAdmin());
+      allow list: if isPrimaryAdmin();
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidSiteSetting(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isAdmin() && settingId != 'public';
+    }
+
+    // 11. Analytics (Privacy-conscious anonymous event logging, Admin-only read)
+    match /analytics/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isPrimaryAdmin();
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(eventId) && isAdmin();
+    }
+  }
+}

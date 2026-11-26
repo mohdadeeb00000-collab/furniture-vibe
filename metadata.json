@@ -1,0 +1,6 @@
+{
+  "name": "Furniture Vibe",
+  "description": "Design • Craft • Quality. Bespoke furniture contractor, modular kitchens, wardrobes, and custom woodwork solutions in Aligarh, Uttar Pradesh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

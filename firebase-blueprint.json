@@ -1,0 +1,301 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized single administrator profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "role", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer CRM record containing protected PII",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "mobile": { "type": "string", "minLength": 10, "maxLength": 15, "pattern": "^[0-9+\\-\\s]{10,15}$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "totalEnquiries": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "mobile", "city", "totalEnquiries", "createdAt", "updatedAt"]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Customer quotation or contact enquiry",
+      "type": "object",
+      "properties": {
+        "enquiryCode": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "mobile": { "type": "string", "minLength": 10, "maxLength": 15, "pattern": "^[6-9][0-9]{9}$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 400 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "measurements": { "type": "string", "maxLength": 200 },
+        "materialPreference": { "type": "string", "maxLength": 120 },
+        "budget": { "type": "string", "maxLength": 100 },
+        "referenceImageUrl": { "type": "string", "maxLength": 500 },
+        "requirements": { "type": "string", "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Pending", "Contacted", "Quotation Sent", "Confirmed", "In Progress", "Completed", "Cancelled"]
+        },
+        "sourcePage": { "type": "string", "maxLength": 120 },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enquiryCode", "name", "mobile", "city", "category", "status", "createdAt", "updatedAt"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Furniture contracting service offering",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "titleHi": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "shortDescEn": { "type": "string", "minLength": 10, "maxLength": 300 },
+        "shortDescHi": { "type": "string", "minLength": 10, "maxLength": 400 },
+        "descriptionEn": { "type": "string", "minLength": 20, "maxLength": 4000 },
+        "descriptionHi": { "type": "string", "minLength": 20, "maxLength": 5000 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "featuresEn": { "type": "array" },
+        "featuresHi": { "type": "array" },
+        "designOptionsEn": { "type": "array" },
+        "designOptionsHi": { "type": "array" },
+        "materialsEn": { "type": "array" },
+        "materialsHi": { "type": "array" },
+        "startingRateTextEn": { "type": "string", "maxLength": 160 },
+        "startingRateTextHi": { "type": "string", "maxLength": 200 },
+        "seoTitle": { "type": "string", "maxLength": 120 },
+        "seoDescription": { "type": "string", "maxLength": 220 },
+        "sortOrder": { "type": "integer" },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "titleEn", "titleHi", "shortDescEn", "shortDescHi", "descriptionEn", "descriptionHi", "imageUrl", "sortOrder", "featured", "published", "createdAt", "updatedAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Categorized furniture gallery image",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "titleHi": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "altTextEn": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "altTextHi": { "type": "string", "maxLength": 280 },
+        "captionEn": { "type": "string", "maxLength": 500 },
+        "captionHi": { "type": "string", "maxLength": 600 },
+        "published": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleEn", "titleHi", "category", "imageUrl", "altTextEn", "published", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Portfolio project or design showcase with optional before/after photography",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-z0-9\\-]+$" },
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "titleHi": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "summaryEn": { "type": "string", "minLength": 10, "maxLength": 400 },
+        "summaryHi": { "type": "string", "minLength": 10, "maxLength": 500 },
+        "descriptionEn": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "descriptionHi": { "type": "string", "minLength": 10, "maxLength": 5000 },
+        "materialsUsed": { "type": "string", "maxLength": 300 },
+        "dimensions": { "type": "string", "maxLength": 160 },
+        "durationText": { "type": "string", "maxLength": 100 },
+        "coverImageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "beforeImageUrl": { "type": "string", "maxLength": 500 },
+        "afterImageUrl": { "type": "string", "maxLength": 500 },
+        "isGenuineCompleted": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "seoTitle": { "type": "string", "maxLength": 120 },
+        "seoDescription": { "type": "string", "maxLength": 220 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "titleEn", "titleHi", "category", "location", "summaryEn", "summaryHi", "descriptionEn", "descriptionHi", "coverImageUrl", "isGenuineCompleted", "featured", "published", "createdAt", "updatedAt"]
+    },
+    "PricingRate": {
+      "title": "PricingRate",
+      "description": "Admin-editable base pricing rate for furniture cost calculator",
+      "type": "object",
+      "properties": {
+        "categoryKey": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9_\\-]+$" },
+        "nameEn": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "nameHi": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "unitEn": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "unitHi": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rateInr": { "type": "number" },
+        "additionalChargeLabelEn": { "type": "string", "maxLength": 120 },
+        "additionalChargeLabelHi": { "type": "string", "maxLength": 160 },
+        "additionalChargeInr": { "type": "number" },
+        "notesEn": { "type": "string", "maxLength": 400 },
+        "notesHi": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["categoryKey", "nameEn", "nameHi", "unitEn", "unitHi", "rateInr", "additionalChargeInr", "active", "sortOrder", "updatedAt"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Formal PDF-ready customer quotation",
+      "type": "object",
+      "properties": {
+        "quotationNumber": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "enquiryId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerMobile": { "type": "string", "minLength": 10, "maxLength": 15 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerCity": { "type": "string", "maxLength": 100 },
+        "customerAddress": { "type": "string", "maxLength": 400 },
+        "furnitureDescription": { "type": "string", "minLength": 4, "maxLength": 1000 },
+        "measurements": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "material": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "quantity": { "type": "number" },
+        "unitLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "rateInr": { "type": "number" },
+        "additionalChargesLabel": { "type": "string", "maxLength": 160 },
+        "additionalChargesInr": { "type": "number" },
+        "totalAmountInr": { "type": "number" },
+        "validityDays": { "type": "integer" },
+        "termsText": { "type": "string", "minLength": 5, "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["Draft", "Sent", "Accepted", "Expired", "Cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quotationNumber", "customerName", "customerMobile", "furnitureDescription", "measurements", "material", "quantity", "unitLabel", "rateInr", "additionalChargesInr", "totalAmountInr", "validityDays", "termsText", "status", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified genuine customer review",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "projectType": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "rating": { "type": "integer" },
+        "commentEn": { "type": "string", "minLength": 10, "maxLength": 1200 },
+        "commentHi": { "type": "string", "maxLength": 1500 },
+        "isGenuine": { "type": "boolean" },
+        "approved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerName", "city", "projectType", "rating", "commentEn", "isGenuine", "approved", "createdAt"]
+    },
+    "SiteSetting": {
+      "title": "SiteSetting",
+      "description": "Website configuration, contact placeholders/details, and local SEO settings",
+      "type": "object",
+      "properties": {
+        "businessName": { "type": "string", "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 400 },
+        "serviceAreas": { "type": "string", "maxLength": 400 },
+        "businessHours": { "type": "string", "maxLength": 200 },
+        "googleMapsUrl": { "type": "string", "maxLength": 500 },
+        "googleBusinessProfileUrl": { "type": "string", "maxLength": 500 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "facebookUrl": { "type": "string", "maxLength": 300 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "gscMetaVerification": { "type": "string", "maxLength": 200 },
+        "gscHtmlFilename": { "type": "string", "maxLength": 120 },
+        "gscDnsTxtToken": { "type": "string", "maxLength": 200 },
+        "canonicalBaseUrl": { "type": "string", "maxLength": 300 },
+        "detailsVerified": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Privacy-conscious website analytics event",
+      "type": "object",
+      "properties": {
+        "eventType": { "type": "string", "enum": ["page_view", "enquiry_submit", "whatsapp_click", "call_click", "calculator_use"] },
+        "path": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "referrerHost": { "type": "string", "maxLength": 160 },
+        "deviceCategory": { "type": "string", "enum": ["mobile", "tablet", "desktop"] },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "sessionId": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "path", "deviceCategory", "language", "sessionId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Authorized single-admin record"
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Protected customer CRM profiles"
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Customer quotation and contact enquiries"
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/Service" },
+      "description": "Published and draft furniture contractor services"
+    },
+    "/gallery/{itemId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Gallery items categorized by furniture type"
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Project portfolio and before/after showcases"
+    },
+    "/pricing/{pricingId}": {
+      "schema": { "$ref": "#/entities/PricingRate" },
+      "description": "Configurable furniture pricing rates"
+    },
+    "/quotations/{quotationId}": {
+      "schema": { "$ref": "#/entities/Quotation" },
+      "description": "Admin-managed customer PDF quotations"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Genuine customer testimonials approved by admin"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSetting" },
+      "description": "Public business configuration and private admin metadata"
+    },
+    "/analytics/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Privacy-conscious visitor and conversion events"
+    }
+  }
+}
